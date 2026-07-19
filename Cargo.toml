@@ -1,0 +1,29 @@
+[package]
+name = "mini-sector-client"
+version = "0.1.0"
+edition = "2021"
+description = "Forwards your game's telemetry packets, unmodified, to a mini-sector gateway session."
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/mini-sector/client"
+
+[[bin]]
+name = "mini-sector-client"
+path = "src/main.rs"
+
+[lib]
+name = "mini_sector_client"
+path = "src/lib.rs"
+
+[dependencies]
+anyhow = "1.0.103"
+clap = { version = "4.6.2", features = ["derive", "env"] }
+futures-util = { version = "0.3.33", default-features = false, features = ["sink", "std"] }
+rand = "0.10.2"
+rustls = { version = "0.23.42", default-features = false, features = ["ring"] }
+tokio = { version = "1.53.0", features = ["rt-multi-thread", "macros", "net", "signal", "time", "sync"] }
+tokio-tungstenite = { version = "0.30.0", features = ["rustls-tls-webpki-roots"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+
+[dev-dependencies]
+tokio = { version = "1.53.0", features = ["full"] }
