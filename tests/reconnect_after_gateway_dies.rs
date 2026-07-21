@@ -7,26 +7,25 @@ mod common;
 
 use std::time::{Duration, Instant};
 
-use common::{bind_client_udp, send_datagram, wait_until, MockGateway};
-use mini_sector_client::Config;
-
-fn test_config(gateway_url: String, udp_port: u16, idle_timeout: Duration) -> Config {
-    Config {
-        gateway_url,
-        session_id: "test-session".to_string(),
-        udp_port,
-        idle_timeout,
-    }
-}
+use common::{
+    bind_client_udp, send_datagram, test_config, test_tokens, wait_until, MockApi, MockGateway,
+};
 
 #[ignore]
 #[tokio::test]
 async fn recovers_after_gateway_killed_mid_stream() {
     let mock = MockGateway::start().await;
     let port = mock.port();
+    let api = MockApi::start().await;
     let (socket, client_port) = bind_client_udp().await;
-    let config = test_config(mock.url(), client_port, Duration::from_secs(30));
-    let _handle = tokio::spawn(mini_sector_client::serve(socket, config));
+    let config = test_config(mock.url(), api.url(), client_port, Duration::from_secs(30));
+    let http = reqwest::Client::new();
+    let _handle = tokio::spawn(mini_sector_client::serve(
+        socket,
+        config,
+        http,
+        test_tokens(),
+    ));
 
     send_datagram(client_port, b"before-kill").await;
     assert!(
