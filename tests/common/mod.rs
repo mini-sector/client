@@ -3,7 +3,11 @@
 
 use std::sync::{Arc, Mutex};
 
+use axum::routing::post;
+use axum::{Json, Router};
 use futures_util::StreamExt;
+use mini_sector_client::auth::CachedTokens;
+use mini_sector_client::Config;
 use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
 use tokio_tungstenite::tungstenite::Message;
@@ -140,6 +144,66 @@ impl MockGateway {
             let _ = task.await;
         }
         self.port
+    }
+}
+
+/// A mock API server that always returns a fixed session_id and ingest_token
+/// on POST /v1/sessions.
+pub struct MockApi {
+    port: u16,
+    _handle: JoinHandle<()>,
+}
+
+impl MockApi {
+    pub async fn start() -> Self {
+        let app = Router::new().route(
+            "/v1/sessions",
+            post(|| async {
+                Json(serde_json::json!({
+                    "session_id": "test-session",
+                    "ingest_token": "mock-ingest-token"
+                }))
+            }),
+        );
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let handle = tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+        MockApi {
+            port,
+            _handle: handle,
+        }
+    }
+
+    pub fn url(&self) -> String {
+        format!("http://127.0.0.1:{}", self.port)
+    }
+}
+
+/// Creates a test config pointing at the mock gateway and mock API.
+pub fn test_config(
+    gateway_url: String,
+    api_url: String,
+    udp_port: u16,
+    idle_timeout: std::time::Duration,
+) -> Config {
+    Config {
+        gateway_url,
+        api_base_url: api_url,
+        authority_url: "http://localhost:9999".to_string(),
+        client_id: "test-client-id".to_string(),
+        udp_port,
+        idle_timeout,
+    }
+}
+
+/// Creates a fake CachedTokens that won't expire during tests.
+pub fn test_tokens() -> CachedTokens {
+    CachedTokens {
+        access_token: "test-access-token".to_string(),
+        refresh_token: Some("test-refresh-token".to_string()),
+        expires_at: u64::MAX,
     }
 }
 

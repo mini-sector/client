@@ -2,26 +2,25 @@ mod common;
 
 use std::time::Duration;
 
-use common::{bind_client_udp, send_datagram, wait_until, MockGateway};
-use mini_sector_client::Config;
-
-fn test_config(gateway_url: String, udp_port: u16, idle_timeout: Duration) -> Config {
-    Config {
-        gateway_url,
-        session_id: "test-session".to_string(),
-        udp_port,
-        idle_timeout,
-    }
-}
+use common::{
+    bind_client_udp, send_datagram, test_config, test_tokens, wait_until, MockApi, MockGateway,
+};
 
 /// No datagram, no connection; the first datagram triggers a connect and is
 /// itself delivered (not dropped waiting for the handshake).
 #[tokio::test]
 async fn connects_lazily_on_first_datagram() {
     let mock = MockGateway::start().await;
+    let api = MockApi::start().await;
     let (socket, client_port) = bind_client_udp().await;
-    let config = test_config(mock.url(), client_port, Duration::from_secs(30));
-    let _handle = tokio::spawn(mini_sector_client::serve(socket, config));
+    let config = test_config(mock.url(), api.url(), client_port, Duration::from_secs(30));
+    let http = reqwest::Client::new();
+    let _handle = tokio::spawn(mini_sector_client::serve(
+        socket,
+        config,
+        http,
+        test_tokens(),
+    ));
 
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert!(
@@ -48,9 +47,16 @@ async fn connects_lazily_on_first_datagram() {
 #[tokio::test]
 async fn forwards_many_datagrams_unmodified() {
     let mock = MockGateway::start().await;
+    let api = MockApi::start().await;
     let (socket, client_port) = bind_client_udp().await;
-    let config = test_config(mock.url(), client_port, Duration::from_secs(30));
-    let _handle = tokio::spawn(mini_sector_client::serve(socket, config));
+    let config = test_config(mock.url(), api.url(), client_port, Duration::from_secs(30));
+    let http = reqwest::Client::new();
+    let _handle = tokio::spawn(mini_sector_client::serve(
+        socket,
+        config,
+        http,
+        test_tokens(),
+    ));
 
     let mut expected = Vec::new();
     for i in 0..12u8 {
@@ -79,10 +85,17 @@ async fn forwards_many_datagrams_unmodified() {
 #[tokio::test]
 async fn idle_timeout_closes_cleanly_then_reconnects() {
     let mock = MockGateway::start().await;
+    let api = MockApi::start().await;
     let (socket, client_port) = bind_client_udp().await;
     let idle_timeout = Duration::from_millis(400);
-    let config = test_config(mock.url(), client_port, idle_timeout);
-    let _handle = tokio::spawn(mini_sector_client::serve(socket, config));
+    let config = test_config(mock.url(), api.url(), client_port, idle_timeout);
+    let http = reqwest::Client::new();
+    let _handle = tokio::spawn(mini_sector_client::serve(
+        socket,
+        config,
+        http,
+        test_tokens(),
+    ));
 
     send_datagram(client_port, b"first").await;
     assert!(
