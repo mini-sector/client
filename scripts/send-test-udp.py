@@ -14,7 +14,7 @@ import sys
 import time
 
 DEFAULT_PORT = 20777
-HZ = 20
+HZ = 120
 LARGE_EVERY = 7  # every Nth datagram is >1KB
 
 

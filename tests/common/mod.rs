@@ -161,6 +161,7 @@ impl MockApi {
             post(|| async {
                 Json(serde_json::json!({
                     "session_id": "test-session",
+                    "link_id": "test-link",
                     "ingest_token": "mock-ingest-token"
                 }))
             }),

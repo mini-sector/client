@@ -38,6 +38,7 @@ pub struct TokenErrorResponse {
 #[derive(Debug, Deserialize)]
 pub struct CreateSessionResponse {
     pub session_id: String,
+    pub link_id: String,
     pub ingest_token: String,
 }
 
@@ -80,6 +81,7 @@ impl CachedTokens {
 #[derive(Debug, Clone)]
 pub struct SessionInfo {
     pub session_id: String,
+    pub link_id: String,
     pub ingest_token: String,
     pub ingest_token_exp: u64,
 }
@@ -286,6 +288,7 @@ pub async fn create_session(
 
     Ok(SessionInfo {
         session_id: body.session_id,
+        link_id: body.link_id,
         ingest_token: body.ingest_token,
         ingest_token_exp: exp,
     })
@@ -295,15 +298,17 @@ pub async fn refresh_ingest_token(
     http: &reqwest::Client,
     config: &Config,
     tokens: &CachedTokens,
+    link_id: &str,
     session_id: &str,
 ) -> Result<(String, u64)> {
     let url = format!(
-        "{}/v1/sessions/{}/ingest-token",
-        config.api_base_url, session_id
+        "{}/v1/links/{}/ingest-token",
+        config.api_base_url, link_id
     );
     let resp = http
         .post(&url)
         .bearer_auth(&tokens.access_token)
+        .json(&serde_json::json!({ "session_id": session_id }))
         .send()
         .await
         .context("ingest-token refresh request failed")?;

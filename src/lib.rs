@@ -67,8 +67,9 @@ pub async fn serve(
         if session.is_none() {
             match auth::create_session(&http, &config, &tokens).await {
                 Ok(s) => {
-                    tracing::info!(session_id = %s.session_id, "session created");
+                    tracing::info!(session_id = %s.session_id, link_id = %s.link_id, "session created");
                     eprintln!();
+                    eprintln!("  Link ID:    {}", s.link_id);
                     eprintln!("  Session ID: {}", s.session_id);
                     eprintln!();
                     session = Some(s);
@@ -84,7 +85,7 @@ pub async fn serve(
 
         // Refresh ingest token if it has <=60s of validity remaining
         if sess.ingest_token_remaining_secs() <= 60 {
-            match auth::refresh_ingest_token(&http, &config, &tokens, &sess.session_id).await {
+            match auth::refresh_ingest_token(&http, &config, &tokens, &sess.link_id, &sess.session_id).await {
                 Ok((new_token, new_exp)) => {
                     tracing::info!("ingest token refreshed");
                     sess.ingest_token = new_token;
